@@ -270,8 +270,9 @@ export default function AdminDashboard() {
       {bookings.length === 0 && <p>No confirmed guest stays yet.</p>}
       {bookings.map((b) => <article className="host-booking" key={`guests-${b._id}`}>
         <header className="host-booking-heading"><div><h4>{b.property?.title || "Stay"}</h4><span className="muted">{b.property?.location} · {formatDate(b.checkIn)} to {formatDate(b.checkOut)}</span></div><div><strong>{money(b.totalPrice)}</strong><p><span className={`badge ${b.paymentStatus === "paid" ? "green" : ""}`}>{b.paymentStatus === "paid" ? "Paid" : "Cash due at check-in"}</span></p></div></header>
-        <p className="muted">Booking {b._id} · {b.nights} night{b.nights === 1 ? "" : "s"} · {b.shareStatus === "shared" ? "Shared booking" : "Standard booking"}</p>
+        <p className="muted">Booking {b._id} · {b.nights} night{b.nights === 1 ? "" : "s"} · {b.shareStatus === "shared" ? `Shared booking · ${money(b.userPays)} from each guest` : "Standard booking"}</p>
         {b.paymentStatus !== "paid" && new Date() >= new Date(b.checkIn) && new Date() < new Date(b.checkOut) && <button className="btn-primary" onClick={() => recordCashPayment(b)}>Confirm cash received · {money(b.totalPrice)}</button>}
+        {b.paymentStatus !== "paid" && (new Date() < new Date(b.checkIn) || new Date() >= new Date(b.checkOut)) && <p className="muted">Payment confirmation is available during the stay at check-in. {b.shareStatus === "shared" ? "Confirm the full amount from both guests together." : "Confirm the full booking amount from the guest."}</p>}
         {b.paymentMethod === "cash_on_checkin" && b.paymentStatus === "paid" && b.paymentReceivedAt && <p className="muted">Cash payment recorded {new Date(b.paymentReceivedAt).toLocaleString()}</p>}
         <div className="host-guest-list">{[b.user, b.partner].filter(Boolean).map((guest) => {
           const attendance = b.guestAttendance?.find((entry) => String(entry.guest?._id || entry.guest) === String(guest._id));

@@ -115,7 +115,9 @@ export const getMyApplications = asyncHandler(async (req, res) => {
 export const decideApplication = asyncHandler(async (req, res) => {
   const { decision } = req.body;
   if (!["accepted", "rejected"].includes(decision)) throw new ApiError(400, "Invalid decision");
-  const application = await ShareApplication.findById(req.params.applicationId).populate("share");
+  const application = await ShareApplication.findById(req.params.applicationId)
+    .populate("share")
+    .populate("applicant", "gender verificationStatus");
   if (!application || !application.share || !application.share.requester.equals(req.user._id)) throw new ApiError(404, "Application not found");
   if (application.status !== "pending") throw new ApiError(400, "Application already decided");
   if (decision === "rejected") {
@@ -123,24 +125,44 @@ export const decideApplication = asyncHandler(async (req, res) => {
     await application.save();
     return res.json(new ApiResponse(200, application, "Application rejected"));
   }
-  const share = await ShareRequest.findOne({ _id: application.share._id, status: "open", expiresAt: { $gt: new Date() } });
+  const now = new Date();
+  const share = await ShareRequest.findOne({ _id: application.share._id, requester: req.user._id, status: "open", expiresAt: { $gt: now } });
   if (!share) throw new ApiError(400, "This share request is no longer available");
+  const [bookingDetails, owner] = await Promise.all([
+    Booking.findById(share.booking).populate("property", "owner"),
+    User.findById(req.user._id).select("gender verificationStatus"),
+  ]);
+  if (!bookingDetails || bookingDetails.status !== "confirmed" || bookingDetails.shareStatus !== "open" || bookingDetails.partner || bookingDetails.checkIn <= now || !bookingDetails.property) {
+    throw new ApiError(400, "This booking is no longer available to share");
+  }
+  if (!application.applicant || application.applicant.verificationStatus !== "verified" || !owner || owner.verificationStatus !== "verified" || !["male", "female", "non_binary"].includes(owner.gender) || application.applicant.gender !== owner.gender) {
+    throw new ApiError(403, "Both guests must have verified matching profiles to share this stay");
+  }
+  const applicantId = application.applicant._id;
   const booking = await Booking.findOneAndUpdate(
-    { _id: share.booking, user: req.user._id, status: "confirmed", shareStatus: "open", partner: null },
     {
-      partner: application.applicant,
+      _id: share.booking,
+      user: req.user._id,
+      status: "confirmed",
+      shareStatus: "open",
+      partner: null,
+      checkIn: { $gt: now },
+    },
+    {
+      partner: applicantId,
       shareStatus: "shared",
       userPays: share.splitAmount,
       partnerPays: share.splitAmount,
-      $push: { guestAttendance: { guest: application.applicant, status: "expected" } },
+      $push: { guestAttendance: { guest: applicantId, status: "expected" } },
     },
     { new: true }
   );
   if (!booking) throw new ApiError(400, "This stay is no longer available");
-  application.status = "accepted";
-  await application.save();
-  await ShareRequest.updateOne({ _id: share._id }, { status: "accepted", partner: application.applicant });
-  await ShareApplication.updateMany({ share: share._id, _id: { $ne: application._id }, status: "pending" }, { status: "rejected" });
+  await Promise.all([
+    ShareApplication.updateOne({ _id: application._id, status: "pending" }, { status: "accepted" }),
+    ShareRequest.updateOne({ _id: share._id, status: "open" }, { status: "accepted", partner: applicantId }),
+    ShareApplication.updateMany({ share: share._id, _id: { $ne: application._id }, status: "pending" }, { status: "rejected" }),
+  ]);
   res.json(new ApiResponse(200, booking, "Guest approved and added to your stay"));
 });
 

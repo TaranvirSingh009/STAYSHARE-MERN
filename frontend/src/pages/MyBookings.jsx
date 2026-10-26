@@ -10,18 +10,25 @@ export default function MyBookings() {
   const [applications, setApplications] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [decidingApplicationId, setDecidingApplicationId] = useState("");
   const [profileForm, setProfileForm] = useState({ phone: user?.phone || "", gender: user?.gender === "prefer_not_to_say" ? "" : user?.gender || "" });
 
   const load = async () => {
-    try {
-      const [res, appRes] = await Promise.all([api.get("/bookings/mine"), api.get("/shares/applications/mine")]);
-      setBookings(res.data.data);
-      setApplications(appRes.data.data);
-    } catch (err) {
-      setMessage(errMsg(err));
-    } finally {
-      setLoading(false);
+    const [bookingsResult, applicationsResult] = await Promise.allSettled([
+      api.get("/bookings/mine"),
+      api.get("/shares/applications/mine"),
+    ]);
+    if (bookingsResult.status === "fulfilled") {
+      setBookings(bookingsResult.value.data.data);
+    } else {
+      setMessage(errMsg(bookingsResult.reason));
     }
+    if (applicationsResult.status === "fulfilled") {
+      setApplications(applicationsResult.value.data.data);
+    } else {
+      setMessage(`Could not refresh room-share requests: ${errMsg(applicationsResult.reason)}`);
+    }
+    setLoading(false);
   };
 
   useEffect(() => { load(); }, []);
@@ -39,8 +46,17 @@ export default function MyBookings() {
   const isFuture = (booking) => new Date(booking.checkIn) > new Date();
 
   const decideApplication = async (id, decision) => {
-    try { const res = await api.patch(`/shares/applications/${id}`, { decision }); setMessage(res.data.message); await load(); }
-    catch (err) { setMessage(errMsg(err)); }
+    setDecidingApplicationId(id);
+    try {
+      const res = await api.patch(`/shares/applications/${id}`, { decision });
+      setMessage(decision === "accepted" ? "Guest accepted. They now appear in this booking, and both guests pay the host at check-in." : res.data.message);
+      await load();
+    } catch (err) {
+      setMessage(errMsg(err));
+      await load();
+    } finally {
+      setDecidingApplicationId("");
+    }
   };
 
   const saveProfile = async (event) => {
@@ -68,8 +84,8 @@ export default function MyBookings() {
             {a.message && <p>{a.message}</p>}
             <p className="muted">If approved, each guest pays ₹{a.share?.splitAmount} directly to the host at check-in.</p>
           </div>
-          <button className="btn-primary" onClick={() => decideApplication(a._id, "accepted")}>Accept request</button>
-          <button className="btn-outline" onClick={() => decideApplication(a._id, "rejected")}>Decline</button>
+          <button className="btn-primary" disabled={decidingApplicationId === a._id} onClick={() => decideApplication(a._id, "accepted")}>{decidingApplicationId === a._id ? "Updating..." : "Accept request"}</button>
+          <button className="btn-outline" disabled={decidingApplicationId === a._id} onClick={() => decideApplication(a._id, "rejected")}>Decline</button>
         </div>)}
       </section>
 
