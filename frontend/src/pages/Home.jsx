@@ -16,7 +16,10 @@ export default function Home() {
       const res = await api.get("/properties", { params: { location, type } });
       setProperties(res.data.data);
     } catch (err) {
-      setError(err.response?.data?.message || "Could not load stays. Please try again.");
+      setError(
+        err.response?.data?.message ||
+          "Could not load stays. Please try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -61,7 +64,9 @@ export default function Home() {
         <p className="center">No stays found. Try another location.</p>
       ) : (
         <div className="grid">
-          {properties.map((p) => <PropertyCard key={p._id} property={p} />)}
+          {properties.map((p) => (
+            <PropertyCard key={p._id} property={p} />
+          ))}
         </div>
       )}
     </>

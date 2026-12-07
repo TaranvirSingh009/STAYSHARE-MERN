@@ -19,13 +19,19 @@ export default function SuperAdmin() {
       setStats(statsRes.data.data);
       setUsers(usersRes.data.data);
       setProperties(propertiesRes.data.data);
-      setDeletionRequests(usersRes.data.data.filter((user) => user.deletionRequestStatus === "pending"));
+      setDeletionRequests(
+        usersRes.data.data.filter(
+          (user) => user.deletionRequestStatus === "pending",
+        ),
+      );
     } catch (err) {
       setMessage(errMsg(err));
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
 
   const changeRole = async (id, role) => {
     try {
@@ -48,9 +54,16 @@ export default function SuperAdmin() {
   };
 
   const reviewDeletionRequest = async (id, status) => {
-    if (status === "approved" && !window.confirm("Permanently delete this profile? This cannot be undone.")) return;
+    if (
+      status === "approved" &&
+      !window.confirm("Permanently delete this profile? This cannot be undone.")
+    )
+      return;
     try {
-      const result = await api.patch(`/superadmin/users/${id}/deletion-request`, { status });
+      const result = await api.patch(
+        `/superadmin/users/${id}/deletion-request`,
+        { status },
+      );
       await load();
       setMessage(result.data.message);
     } catch (err) {
@@ -59,7 +72,12 @@ export default function SuperAdmin() {
   };
 
   const hideProperty = async (id) => {
-    if (!window.confirm("Remove this listing from guest search? Existing bookings are kept, and you can restore the listing later.")) return;
+    if (
+      !window.confirm(
+        "Remove this listing from guest search? Existing bookings are kept, and you can restore the listing later.",
+      )
+    )
+      return;
     try {
       await api.delete(`/properties/${id}`);
       await load();
@@ -80,8 +98,13 @@ export default function SuperAdmin() {
   };
 
   const decide = async (path, status) => {
-    try { await api.patch(path, { status }); await load(); setMessage(`Request ${status}`); }
-    catch (err) { setMessage(errMsg(err)); }
+    try {
+      await api.patch(path, { status });
+      await load();
+      setMessage(`Request ${status}`);
+    } catch (err) {
+      setMessage(errMsg(err));
+    }
   };
 
   return (
@@ -91,41 +114,117 @@ export default function SuperAdmin() {
 
       {stats && (
         <div className="stats">
-          <div><strong>{stats.users}</strong><span>Guests</span></div>
-          <div><strong>{stats.admins}</strong><span>Hosts</span></div>
-          <div><strong>{stats.properties}</strong><span>Listings</span></div>
-          <div><strong>{stats.bookings}</strong><span>Active bookings</span></div>
+          <div>
+            <strong>{stats.users}</strong>
+            <span>Guests</span>
+          </div>
+          <div>
+            <strong>{stats.admins}</strong>
+            <span>Hosts</span>
+          </div>
+          <div>
+            <strong>{stats.properties}</strong>
+            <span>Listings</span>
+          </div>
+          <div>
+            <strong>{stats.bookings}</strong>
+            <span>Active bookings</span>
+          </div>
         </div>
       )}
 
       <h3>Profile deletion requests</h3>
-      {deletionRequests.length === 0 ? <p className="muted">No pending profile deletion requests.</p> : deletionRequests.map((request) => (
-        <div className="row-card" key={request._id}>
-          <div className="grow">
-            <strong>{request.name}</strong>
-            <p className="muted">{request.email} · {request.role === "admin" ? "Host" : "Guest"}</p>
-            <small>Requested {request.deletionRequestedAt ? new Date(request.deletionRequestedAt).toLocaleString() : "recently"}</small>
+      {deletionRequests.length === 0 ? (
+        <p className="muted">No pending profile deletion requests.</p>
+      ) : (
+        deletionRequests.map((request) => (
+          <div className="row-card" key={request._id}>
+            <div className="grow">
+              <strong>{request.name}</strong>
+              <p className="muted">
+                {request.email} · {request.role === "admin" ? "Host" : "Guest"}
+              </p>
+              <small>
+                Requested{" "}
+                {request.deletionRequestedAt
+                  ? new Date(request.deletionRequestedAt).toLocaleString()
+                  : "recently"}
+              </small>
+            </div>
+            <button
+              className="btn-primary"
+              onClick={() => reviewDeletionRequest(request._id, "approved")}
+            >
+              Approve and delete
+            </button>
+            <button
+              className="btn-outline"
+              onClick={() => reviewDeletionRequest(request._id, "rejected")}
+            >
+              Reject
+            </button>
           </div>
-          <button className="btn-primary" onClick={() => reviewDeletionRequest(request._id, "approved")}>Approve and delete</button>
-          <button className="btn-outline" onClick={() => reviewDeletionRequest(request._id, "rejected")}>Reject</button>
-        </div>
-      ))}
+        ))
+      )}
 
       <h3>Users</h3>
       <table>
         <thead>
-          <tr><th>Name</th><th>Email</th><th>Phone / gender</th><th>Verification</th><th>Role</th><th></th></tr>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone / gender</th>
+            <th>Verification</th>
+            <th>Role</th>
+            <th></th>
+          </tr>
         </thead>
         <tbody>
           {users.map((user) => (
             <tr key={user._id}>
               <td>{user.name}</td>
               <td>{user.email}</td>
-              <td>{user.phone || "—"} / {user.gender || "not set"}</td>
-              <td>{user.verificationStatus || "verified"} {user.verificationStatus !== "verified" && user.role !== "superadmin" && <><button className="btn-outline" onClick={() => decide(`/superadmin/users/${user._id}/verification`, "verified")}>Verify</button> <button className="btn-outline" onClick={() => decide(`/superadmin/users/${user._id}/verification`, "rejected")}>Reject</button></>}</td>
               <td>
-                {user.role === "superadmin" ? "superadmin" : (
-                  <select value={user.role} onChange={(e) => changeRole(user._id, e.target.value)}>
+                {user.phone || "—"} / {user.gender || "not set"}
+              </td>
+              <td>
+                {user.verificationStatus || "verified"}{" "}
+                {user.verificationStatus !== "verified" &&
+                  user.role !== "superadmin" && (
+                    <>
+                      <button
+                        className="btn-outline"
+                        onClick={() =>
+                          decide(
+                            `/superadmin/users/${user._id}/verification`,
+                            "verified",
+                          )
+                        }
+                      >
+                        Verify
+                      </button>{" "}
+                      <button
+                        className="btn-outline"
+                        onClick={() =>
+                          decide(
+                            `/superadmin/users/${user._id}/verification`,
+                            "rejected",
+                          )
+                        }
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
+              </td>
+              <td>
+                {user.role === "superadmin" ? (
+                  "superadmin"
+                ) : (
+                  <select
+                    value={user.role}
+                    onChange={(e) => changeRole(user._id, e.target.value)}
+                  >
                     <option value="user">user</option>
                     <option value="admin">admin</option>
                   </select>
@@ -133,7 +232,12 @@ export default function SuperAdmin() {
               </td>
               <td>
                 {user.role !== "superadmin" && (
-                  <button className="btn-outline" onClick={() => removeUser(user._id)}>Delete</button>
+                  <button
+                    className="btn-outline"
+                    onClick={() => removeUser(user._id)}
+                  >
+                    Delete
+                  </button>
                 )}
               </td>
             </tr>
@@ -148,12 +252,52 @@ export default function SuperAdmin() {
           <img src={imageUrl(property.images?.[0])} alt={property.title} />
           <div className="grow">
             <h4>{property.title}</h4>
-            <p className="muted">{property.location} - {property.owner?.name || "Unknown host"} · {property.approvalStatus || "approved"}</p>
+            <p className="muted">
+              {property.location} - {property.owner?.name || "Unknown host"} ·{" "}
+              {property.approvalStatus || "approved"}
+            </p>
           </div>
-          {property.approvalStatus !== "approved" && <><button className="btn-primary" onClick={() => decide(`/superadmin/listings/${property._id}/review`, "approved")}>Approve</button><button className="btn-outline" onClick={() => decide(`/superadmin/listings/${property._id}/review`, "rejected")}>Reject</button></>}
-          {property.isActive === false
-            ? <button className="btn-outline" onClick={() => restoreProperty(property._id)}>Restore listing</button>
-            : <button className="btn-outline" onClick={() => hideProperty(property._id)}>Delete listing</button>}
+          {property.approvalStatus !== "approved" && (
+            <>
+              <button
+                className="btn-primary"
+                onClick={() =>
+                  decide(
+                    `/superadmin/listings/${property._id}/review`,
+                    "approved",
+                  )
+                }
+              >
+                Approve
+              </button>
+              <button
+                className="btn-outline"
+                onClick={() =>
+                  decide(
+                    `/superadmin/listings/${property._id}/review`,
+                    "rejected",
+                  )
+                }
+              >
+                Reject
+              </button>
+            </>
+          )}
+          {property.isActive === false ? (
+            <button
+              className="btn-outline"
+              onClick={() => restoreProperty(property._id)}
+            >
+              Restore listing
+            </button>
+          ) : (
+            <button
+              className="btn-outline"
+              onClick={() => hideProperty(property._id)}
+            >
+              Delete listing
+            </button>
+          )}
         </div>
       ))}
     </div>

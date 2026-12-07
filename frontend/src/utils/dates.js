@@ -6,7 +6,10 @@ export const todayInputValue = () => {
   return `${year}-${month}-${day}`;
 };
 
-export const formatDate = (value, options = { day: "numeric", month: "short", year: "numeric" }) => {
+export const formatDate = (
+  value,
+  options = { day: "numeric", month: "short", year: "numeric" },
+) => {
   const dateOnly = String(value).slice(0, 10);
   const [year, month, day] = dateOnly.split("-").map(Number);
   if (!year || !month || !day) return "";
